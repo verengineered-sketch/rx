@@ -1,0 +1,1085 @@
+import { Drug } from './types';
+
+// Define Synonyms for smarter searching
+const SYNONYMS: Record<string, string> = {
+  "pain": "ache hurt discomfort soreness analgesia headache acute pulpitis post-op",
+  "swelling": "edema inflammation swollen puffy cellulitis",
+  "infection": "bacterial pus abscess antibiotic antimicrobial odontogenic flare-up peri-implantitis",
+  "fungal": "yeast candida thrush antifungal",
+  "numb": "anesthetic anaesthetic block infiltration freezing",
+  "anxiety": "fear nervous phobia sedation stress panic",
+  "bleeding": "hemorrhage haemostasis blood clot anticoagulant extraction trauma",
+  "thinners": "anticoagulant antiplatelet blood",
+  "bone": "osteo skeletal fracture",
+  "caries": "decay cavity cavities rotten",
+  "rinse": "mouthwash gargle swish dry socket",
+  "viral": "virus cold sore herpes vesicles",
+  "ulcer": "sore lesion aphthous erosive lichen planus",
+  "la": "local anesthesia injection shot",
+  "emergency": "rescue urgent anaphylaxis collapse",
+  "steroid": "corticosteroid inflammation tmd",
+  "extraction": "post-op socket surgery exodontia"
+};
+
+// ORDERED by Clinical Relevance (First Line items first for Search Optimization)
+const RAW_DATA: Drug[] = [
+  // --- FIRST LINE ANALGESICS ---
+  { 
+    name: "Ibuprofen", 
+    brandNames: ["Nurofen", "Advil", "Rafen"],
+    tags: "pain swelling nsaid moderate ache toothache acute pulpitis post-op extraction trauma tmd", 
+    indication: "NSAID (First Line Dental Pain)", 
+    ci: "Gastric Ulcers; Pregnancy; NSAID Allergy", 
+    ageLimit: 0, 
+    avoid: ["ibuprofen", "nsaid", "aspirin"], 
+    doseMgPerKg: 10,
+    adultDose: "Acute dental pain: 400 mg orally, 6- to 8-hourly for shortest duration possible and no more than 5 days without review.",
+    childDose: "Acute dental pain: 5 to 10 mg/kg (lowest effective dose) up to 400 mg orally, 3 times daily, at 6- to 8-hour intervals.",
+    tier: "First Line Analgesic"
+  },
+  { 
+    name: "Paracetamol", 
+    brandNames: ["Panadol", "Tylenol", "Dymadon", "Hedayol"],
+    tags: "pain mild moderate fever toothache ache acute pulpitis post-op extraction trauma", 
+    indication: "Analgesic / Antipyretic", 
+    ci: "Age <1 month; Liver failure", 
+    ageLimit: 0, 
+    avoid: ["paracetamol"], 
+    doseMgPerKg: 15,
+    adultDose: "Acute dental pain: 1000 mg orally, 4- to 6-hourly (to a maximum of 4 g in 24 hours).",
+    childDose: "Acute dental pain: 15 mg/kg up to 1000 mg orally, 4 times daily, at 4- to 6-hour intervals.",
+    tier: "First Line Analgesic"
+  },
+
+  // --- FIRST LINE ANTIBIOTICS ---
+  { 
+    name: "Amoxicillin", 
+    brandNames: ["Amoxil", "Cilamox", "Alphapharm"],
+    tags: "pus infection abscess swelling moderate local bacterial odontogenic peri-implantitis endocarditis prophylaxis sinus involvement", 
+    indication: "Antibacterial (Penicillin)", 
+    ci: "Penicillin Allergy; Glandular fever", 
+    ageLimit: 0, 
+    avoid: ["amoxicillin", "penicillin"], 
+    doseMgPerKg: 15,
+    adultDose: "Acute odontogenic infection: 500 mg orally, 8-hourly for 5 days. Endocarditis prophylaxis: 2 g orally, 60 minutes before procedure.",
+    childDose: "Acute odontogenic infection: 15 mg/kg up to 500 mg orally, 8-hourly for 5 days. Endocarditis prophylaxis: 50 mg/kg up to 2 g orally.",
+    tier: "First Line Antibiotic"
+  },
+  { 
+    name: "Phenoxymethylpen.", 
+    brandNames: ["Cilicaine V", "PVK"],
+    tags: "infection moderate local pus abscess bacterial odontogenic first-line", 
+    indication: "Antibacterial (Penicillin)", 
+    ci: "Penicillin Allergy", 
+    ageLimit: 0, 
+    avoid: ["phenoxymethylpenicillin", "penicillin"], 
+    doseMgPerKg: 12.5,
+    adultDose: "Acute odontogenic infection: 500 mg orally, 6-hourly for 5 days.",
+    childDose: "Acute odontogenic infection: 12.5 mg/kg up to 500 mg orally, 6-hourly for 5 days.",
+    tier: "First Line Antibiotic"
+  },
+  { 
+    name: "Metronidazole", 
+    brandNames: ["Flagyl", "Metrogyl"],
+    tags: "infection moderate local anaerobe nug pus abscess necrotizing periodontal disease pericoronitis peri-implantitis", 
+    indication: "Antibacterial (Nitroimidazole)", 
+    ci: "Pregnancy (1st trim); Alcohol use", 
+    ageLimit: 0, 
+    avoid: ["metronidazole", "alcohol"], 
+    doseMgPerKg: 10,
+    adultDose: "Acute odontogenic infection: 400 mg orally, 12-hourly for 5 days.",
+    childDose: "Acute odontogenic infection: 10 mg/kg up to 400 mg orally, 12-hourly for 5 days.",
+    tier: "Anaerobic / Adjunct"
+  },
+
+  // --- SECOND LINE / SPECIALIST ANTIBIOTICS ---
+  { 
+    name: "Amoxicillin+clavulanate", 
+    brandNames: ["Augmentin", "Clavulin", "Curam"],
+    tags: "pus infection severe general refractory swelling odontogenic sinus involvement spreading", 
+    indication: "Broad-spectrum Antibacterial", 
+    ci: "Penicillin Allergy; Jaundice history", 
+    ageLimit: 0, 
+    avoid: ["amoxicillin", "penicillin", "augmentin"], 
+    doseMgPerKg: 15,
+    adultDose: "Spreading odontogenic infection without severe or systemic features: 875+125 mg orally, 12-hourly for 5 days.",
+    childDose: "Spreading odontogenic infection without severe or systemic features: 22.5+3.2 mg/kg up to 875+125 mg orally, 12-hourly for 5 days.",
+    tier: "Second Line Antibiotic"
+  },
+  { 
+    name: "Clindamycin", 
+    brandNames: ["Dalacin C", "Cleocin"],
+    tags: "infection severe local bone pen-allergy pus abscess odontogenic endocarditis prophylaxis", 
+    indication: "Antibacterial (Lincosamide)", 
+    ci: "C. diff colitis history", 
+    ageLimit: 0, 
+    avoid: ["clindamycin"], 
+    doseMgPerKg: 7.5,
+    adultDose: "Acute odontogenic infections (penicillin hypersensitivity): 300 mg orally, 8-hourly for 5 days.",
+    childDose: "Acute odontogenic infections (penicillin hypersensitivity): 7.5 mg/kg up to 300 mg orally, 8-hourly for 5 days.",
+    tier: "Penicillin Allergy Alt."
+  },
+
+  // --- LOCAL ANESTHETICS ---
+  { 
+    name: "Lidocaine", 
+    brandNames: ["Lignospan", "Xylocaine", "Lignocaine"],
+    tags: "numb la local anesthesia topical gel extraction surgery endodontic flare up", 
+    indication: "Local Anaesthetic (Standard)", 
+    ci: "Amide allergy", 
+    ageLimit: 0, 
+    avoid: ["lidocaine", "lignocaine"], 
+    doseMgPerKg: 4.4,
+    adultDose: "2% viscous solution, up to 15 mL, rinsed for 30 seconds then spat out. Max injection dose 4.4mg/kg.",
+    childDose: "2% viscous solution, up to 0.2 mL/kg (maximum 1.25 mL), applied with cotton swab. Max injection dose 4.4mg/kg."
+  },
+  { 
+    name: "Articaine", 
+    brandNames: ["Septanest", "Ubistesin"],
+    tags: "numb la local anesthesia infiltration block extraction surgery endodontic flare up", 
+    indication: "Local Anaesthetic (Bone Penetration)", 
+    ci: "Age <4; Sulfite allergy", 
+    ageLimit: 4, 
+    avoid: ["articaine", "sulfite"],
+    doseMgPerKg: 7,
+    adultDose: "Maximum single dose: 7 mg/kg.",
+    childDose: "Maximum single dose: 7 mg/kg (inferred, as max dose is weight-based for all ages)."
+  },
+
+  // --- MOUTHWASHES & TOPICALS ---
+  { 
+    name: "Chlorhexidine", 
+    brandNames: ["Savacol", "Curasept", "Peridex"],
+    tags: "rinse moderate gingivitis gum bleed post-op dry socket pericoronitis peri-implantitis periodontal disease ulcers", 
+    indication: "Antiseptic", 
+    ci: "Age <12 (rinse)", 
+    ageLimit: 12, 
+    avoid: ["chlorhexidine"],
+    adultDose: "0.2% mouthwash alcohol-free, 10 mL rinsed for 1 minute then spat out, 8- to 12-hourly.",
+    childDose: "0.2% mouthwash alcohol-free, 10 mL rinsed for 1 minute then spat out, 8- to 12-hourly (inferred for older children)."
+  },
+  { 
+    name: "Tranexamic acid", 
+    brandNames: ["Cyklokapron"],
+    tags: "bleeding severe local socket clot hemorrhage extraction trauma post-op", 
+    indication: "Haemostatic Agent", 
+    ci: "Active thromboembolic disease", 
+    ageLimit: 0, 
+    avoid: ["tranexamic"], 
+    doseMgPerKg: 20,
+    adultDose: "4.8% mouthwash, rinsed for 2 minutes and spat out, 4 times daily for 2 to 7 days.",
+    childDose: "4.8% mouthwash, rinsed for 2 minutes and spat out, 4 times daily for 2 to 7 days.",
+    tier: "Haemostatic"
+  },
+
+  // --- ALPHABETICAL REMAINDER ---
+  { 
+    name: "Aciclovir", 
+    brandNames: ["Zovirax"],
+    tags: "viral herpes cold sore local general mild moderate ulcers", 
+    indication: "Antiviral for Herpes simplex", 
+    ci: "Renal impairment; Neonate caution", 
+    ageLimit: 0, 
+    avoid: ["aciclovir"], 
+    doseMgPerKg: 20,
+    adultDose: "5% cream topically, 5 times daily (every 4 hours while awake) for 5 days.",
+    childDose: "5% cream topically, 5 times daily (every 4 hours while awake) for 5 days (child older than 3 months)."
+  },
+  { 
+    name: "Adrenaline", 
+    brandNames: ["EpiPen"],
+    tags: "emergency severe anaphylaxis allergy shock", 
+    indication: "Anaphylaxis Emergency Drug", 
+    ci: "No absolute CI in emergency; Hypertension", 
+    ageLimit: 0, 
+    avoid: ["adrenaline", "epinephrine"],
+    adultDose: "For anaphylaxis: 0.3 to 0.5 mg (0.3 to 0.5 mL of 1:1000 solution) intramuscularly, repeated every 5 to 15 minutes as necessary.",
+    childDose: "For anaphylaxis: 0.01 mg/kg (0.01 mL/kg of 1:1000 solution) intramuscularly, repeated every 5 to 15 minutes as necessary (maximum 0.5 mg/dose)."
+  },
+  { 
+    name: "Alendronate", 
+    brandNames: ["Fosamax"],
+    tags: "bone osteoporosis general bisphosphonate extraction risk", 
+    indication: "Antiresorptive", 
+    ci: "Age <18; Pregnancy; Esophageal issues", 
+    ageLimit: 18, 
+    avoid: ["alendronate"],
+    adultDose: "Not specifically indicated for dental pain; manage MRONJ risk.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Amphotericin B", 
+    brandNames: ["Fungilin"],
+    tags: "fungal severe general candidiasis thrush denture stomatitis", 
+    indication: "Antifungal (Polyene)", 
+    ci: "Renal impairment", 
+    ageLimit: 0, 
+    avoid: ["amphotericin"],
+    adultDose: "Oral candidiasis: 10 mg lozenge dissolved slowly in the mouth, 4 times daily for 7 to 14 days.",
+    childDose: "Oral candidiasis: 10 mg lozenge dissolved slowly in the mouth, 4 times daily for 7 to 14 days (inferred)."
+  },
+  { 
+    name: "Ampicillin", 
+    brandNames: ["Austrapen"],
+    tags: "infection moderate general bacterial prophylaxis endocarditis", 
+    indication: "Antibacterial (Penicillin)", 
+    ci: "Penicillin Allergy", 
+    ageLimit: 0, 
+    avoid: ["ampicillin", "penicillin"], 
+    doseMgPerKg: 15,
+    adultDose: "Endocarditis prophylaxis: 2 g intramuscularly or intravenously, 30 minutes before procedure.",
+    childDose: "Endocarditis prophylaxis: 50 mg/kg up to 2 g intramuscularly or intravenously."
+  },
+  { 
+    name: "Apixaban", 
+    brandNames: ["Eliquis"],
+    tags: "thinners anticoagulant general bleeding stroke extraction risk", 
+    indication: "Anticoagulant (DOAC)", 
+    ci: "Age <18; Pregnancy; Active bleeding", 
+    ageLimit: 18, 
+    avoid: ["apixaban"],
+    adultDose: "Consult physician regarding interruption. Local haemostatic measures usually sufficient.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Aspirin", 
+    brandNames: ["Aspro", "Disprin", "Cartia"],
+    tags: "pain mild moderate thinners nsaid ache bleeding risk extraction", 
+    indication: "Antiplatelet, NSAID", 
+    ci: "Age <16 (Reye's); Bleeding; Asthma", 
+    ageLimit: 16, 
+    avoid: ["aspirin", "nsaid"],
+    adultDose: "For chest pain/acute coronary syndrome: 300 mg orally, chewed.",
+    childDose: "Not recommended for people younger than 16 years due to risk of Reye syndrome."
+  },
+  { 
+    name: "Benzylpenicillin", 
+    brandNames: ["Benpen"],
+    tags: "infection severe general bacterial iv im hospital", 
+    indication: "Antibacterial (Penicillin)", 
+    ci: "Penicillin Allergy", 
+    ageLimit: 0, 
+    avoid: ["benzylpenicillin", "penicillin"],
+    adultDose: "Spreading odontogenic infection with severe or systemic features: 1.2 g intravenously, 6-hourly.",
+    childDose: "Spreading odontogenic infection with severe or systemic features: 30 mg/kg up to 1.2 g intravenously, 6-hourly."
+  },
+  { 
+    name: "Benzydamine", 
+    brandNames: ["Difflam"],
+    tags: "pain mild local rinse mouthwash sore ulcers mucositis radiation", 
+    indication: "Topical NSAID (Analgesic)", 
+    ci: "Age <6", 
+    ageLimit: 6, 
+    avoid: ["benzydamine"],
+    adultDose: "Mouthwash, intraoral gel, spray (0.15 to 1%) for temporary relief of painful inflammatory oral mucosal conditions.",
+    childDose: "For mucositis: 0.15% mouthwash, 15 mL rinsed for 30 seconds then spit out."
+  },
+  { 
+    name: "Betamethasone dip.", 
+    brandNames: ["Diprosone"],
+    tags: "steroid local inflammation skin moderate lichen planus ulcers", 
+    indication: "Topical Corticosteroid", 
+    ci: "Avoid kids; Viral/Fungal skin issues", 
+    ageLimit: 12, 
+    avoid: ["betamethasone"],
+    adultDose: "0.05% cream/ointment (potent) or 0.05% in optimised vehicle (very potent) for oral mucosa. Use only under specialist advice.",
+    childDose: "Not recommended."
+  },
+    { 
+    name: "Betamethasone val.", 
+    brandNames: ["Betnovate"],
+    tags: "steroid local ulcer lichen planus moderate", 
+    indication: "Topical Corticosteroid", 
+    ci: "Avoid kids; Oral fungal/viral issues", 
+    ageLimit: 12, 
+    avoid: ["betamethasone"],
+    adultDose: "0.02% to 0.1% cream/ointment for oral mucosa.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Bevacizumab", 
+    brandNames: ["Avastin"],
+    tags: "cancer general tumor iv mronj risk extraction", 
+    indication: "Anti-angiogenic (MRONJ Risk)", 
+    ci: "Age <18; Recent surgery", 
+    ageLimit: 18, 
+    avoid: ["bevacizumab"],
+    adultDose: "Dose not specified in document; mentioned as an antiangiogenic drug associated with MRONJ.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Botulinum toxin", 
+    brandNames: ["Botox", "Dysport"],
+    tags: "tmj mod box saliva bruxism nerve pain myofascial", 
+    indication: "Muscle relaxant", 
+    ci: "Age <18; Neuromuscular disorders", 
+    ageLimit: 18, 
+    avoid: ["botox", "botulinum"],
+    adultDose: "Dose dependent on muscle mass and condition. Specialist use only.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Bupivacaine", 
+    brandNames: ["Marcain"],
+    tags: "numb la local anesthesia long-acting surgery post-op", 
+    indication: "Local Anaesthetic (Long-acting)", 
+    ci: "Age <12; Heart block", 
+    ageLimit: 12, 
+    avoid: ["bupivacaine"],
+    doseMgPerKg: 2,
+    adultDose: "Maximum single dose: 2 mg/kg.",
+    childDose: "Maximum single dose: 2 mg/kg (inferred)."
+  },
+  { 
+    name: "CPP-ACP", 
+    brandNames: ["Tooth Mousse", "Recaldent"],
+    tags: "caries mild decay sensitivity white spot mousse", 
+    indication: "Remineralising Agent", 
+    ci: "Milk Protein Allergy", 
+    ageLimit: 0, 
+    avoid: ["milk", "dairy", "cpp-acp", "mousse"],
+    adultDose: "Fluoride+CPP-ACP 900 ppm+10% cream, twice daily after brushing, hold in mouth 3-5 minutes, spit out.",
+    childDose: "Fluoride+CPP-ACP 900 ppm+10% cream, twice daily after brushing, hold in mouth 3-5 minutes, spit out."
+  },
+  { 
+    name: "Cefalexin", 
+    brandNames: ["Keflex", "Ibilex"],
+    tags: "infection moderate local pen-allergy bacterial sialadenitis", 
+    indication: "Antibacterial (Cephalosporin)", 
+    ci: "Cephalosporin/Penicillin Allergy", 
+    ageLimit: 0, 
+    avoid: ["cefalexin", "cephalosporin"], 
+    doseMgPerKg: 12.5,
+    adultDose: "Acute suppurative sialadenitis (oral continuation): 500 mg orally, 6-hourly.",
+    childDose: "Acute suppurative sialadenitis (oral continuation): 12.5 mg/kg up to 500 mg orally, 6-hourly."
+  },
+  { 
+    name: "Cefazolin", 
+    brandNames: ["Kefzol"],
+    tags: "infection moderate local surgery prophylaxis hospital", 
+    indication: "Antibacterial (Cephalosporin)", 
+    ci: "Cephalosporin/Penicillin Allergy", 
+    ageLimit: 0, 
+    avoid: ["cefazolin", "cephalosporin"],
+    adultDose: "Acute suppurative sialadenitis (initial IV): 2 g intravenously, 8-hourly.",
+    childDose: "Acute suppurative sialadenitis (initial IV): 50 mg/kg up to 2 g intravenously, 8-hourly."
+  },
+  { 
+    name: "Celecoxib", 
+    brandNames: ["Celebrex"],
+    tags: "pain moderate severe nsaid tmj arthritis acute pulpitis", 
+    indication: "NSAID (COX-2 inhibitor)", 
+    ci: "Age <18; Sulfa Allergy; GI bleed", 
+    ageLimit: 18, 
+    avoid: ["celecoxib", "nsaid", "sulfa"],
+    adultDose: "Acute dental pain: 100 mg orally, twice daily for shortest duration possible and no more than 5 days.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Cetylpyridinium cl.", 
+    brandNames: ["Cepacol"],
+    tags: "rinse mild plaque antiseptic breath", 
+    indication: "Antiseptic", 
+    ci: "Age <6", 
+    ageLimit: 6, 
+    avoid: ["cetylpyridinium"],
+    adultDose: "Mouthwash, gargle, lozenges (concentration not specified).",
+    childDose: "Not recommended for children <6 years."
+  },
+  { 
+    name: "Clobetasol prop.", 
+    brandNames: ["Dermovate"],
+    tags: "steroid severe local ulcer severe inflammation lichen planus", 
+    indication: "Topical Corticosteroid", 
+    ci: "Age <12; Viral/Fungal infection", 
+    ageLimit: 12, 
+    avoid: ["clobetasol"],
+    adultDose: "0.025 to 0.05% cream or ointment for oral mucosa. Not registered in Australia, use under specialist supervision.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Clopidogrel", 
+    brandNames: ["Plavix", "Iscover"],
+    tags: "thinners antiplatelet general heart bleeding risk extraction", 
+    indication: "Antiplatelet", 
+    ci: "Age <18; Active bleeding", 
+    ageLimit: 18, 
+    avoid: ["clopidogrel"],
+    adultDose: "Consult physician regarding interruption if procedure has high bleeding risk.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Clotrimazole", 
+    brandNames: ["Canesten"],
+    tags: "fungal thrush angular cheilitis mild local denture", 
+    indication: "Antifungal (Azole)", 
+    ci: "None", 
+    ageLimit: 0, 
+    avoid: ["clotrimazole"],
+    adultDose: "Angular cheilitis: 1% cream applied 3 times daily for 14 days or until resolution. Oral candidiasis: 10 mg lozenge dissolved slowly.",
+    childDose: "Angular cheilitis: 1% cream applied 3 times daily for 14 days or until resolution. Oral candidiasis: 10 mg lozenge."
+  },
+  { 
+    name: "Codeine", 
+    brandNames: ["Panadeine", "Mersyndol"],
+    tags: "pain moderate severe opioid extraction ache post-op", 
+    indication: "Opioid", 
+    ci: "Age <12; Pregnancy (near term)", 
+    ageLimit: 12, 
+    avoid: ["codeine", "opioid"], 
+    doseMgPerKg: 0.5,
+    adultDose: "Limited role for dental pain, associated with adverse effects/abuse.",
+    childDose: "Contraindicated in children younger than 12 years.",
+    tier: "Restricted Opioid"
+  },
+  { 
+    name: "Dabigatran", 
+    brandNames: ["Pradaxa"],
+    tags: "thinners general anticoagulant stroke bleeding risk extraction", 
+    indication: "Anticoagulant (DOAC)", 
+    ci: "Age <18; Active bleeding; Renal failure", 
+    ageLimit: 18, 
+    avoid: ["dabigatran"],
+    adultDose: "Consult physician regarding interruption. Local haemostatic measures usually sufficient.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Dapagliflozin", 
+    brandNames: ["Forxiga"],
+    tags: "diabetes general sugar", 
+    indication: "SGLT2 inhibitor", 
+    ci: "Age <18; Renal impairment", 
+    ageLimit: 18, 
+    avoid: ["dapagliflozin"],
+    adultDose: "Not indicated for dental pain.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Demeclocycline", 
+    brandNames: ["Ledermycin"],
+    tags: "infection moderate general bacterial", 
+    indication: "Antibiotic (Tetracycline)", 
+    ci: "Age <8; Pregnancy", 
+    ageLimit: 8, 
+    avoid: ["demeclocycline", "tetracycline"],
+    adultDose: "Dose not specified in document.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Denosumab", 
+    brandNames: ["Prolia", "Xgeva"],
+    tags: "bone severe osteoporosis bisphosphonate extraction mronj", 
+    indication: "Antiresorptive (MRONJ Risk)", 
+    ci: "Age (Epiphyses open); Hypocalcemia", 
+    ageLimit: 18, 
+    avoid: ["denosumab"],
+    adultDose: "Medication related osteonecrosis of the jaw (MRONJ) risk.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Diazepam", 
+    brandNames: ["Valium", "Antenex"],
+    tags: "anxiety sedation fear seizure moderate tmd", 
+    indication: "Benzodiazepine", 
+    ci: "Age <6 months; Glaucoma", 
+    ageLimit: 1, 
+    avoid: ["diazepam", "valium"], 
+    doseMgPerKg: 0.2,
+    adultDose: "For anxiolysis: 5 to 10 mg orally, 60 minutes before the procedure.",
+    childDose: "Not recommended for routine anxiolysis in children."
+  },
+  { 
+    name: "Dicloxacillin", 
+    brandNames: ["Distaph"],
+    tags: "infection moderate local staph bacterial skin", 
+    indication: "Antibacterial (Penicillin)", 
+    ci: "Penicillin Allergy", 
+    ageLimit: 0, 
+    avoid: ["dicloxacillin", "penicillin"], 
+    doseMgPerKg: 12.5,
+    adultDose: "Acute suppurative sialadenitis (oral continuation): 500 mg orally, 6-hourly for a total of 10 days.",
+    childDose: "Acute suppurative sialadenitis (oral continuation): 12.5 mg/kg up to 500 mg orally, 6-hourly for a total of 10 days."
+  },
+  { 
+    name: "Diclofenac", 
+    brandNames: ["Voltaren"],
+    tags: "pain severe local swelling nsaid toothache tmd", 
+    indication: "NSAID", 
+    ci: "Age <14; Pregnancy (3rd trim); GI bleed", 
+    ageLimit: 14, 
+    avoid: ["diclofenac", "nsaid"],
+    adultDose: "Mentioned as an NSAID, but no specific dose given for acute dental pain.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Dipyridamole", 
+    brandNames: ["Persantin"],
+    tags: "thinners stroke general antiplatelet bleeding extraction", 
+    indication: "Antiplatelet", 
+    ci: "Age <18; Hypotension", 
+    ageLimit: 18, 
+    avoid: ["dipyridamole"],
+    adultDose: "Consult physician regarding interruption.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Doxycycline", 
+    brandNames: ["Doxy", "Vibramycin"],
+    tags: "periodontal sinus infection moderate local avulsion trauma", 
+    indication: "Antibacterial (Tetracycline)", 
+    ci: "Age <8; Pregnancy", 
+    ageLimit: 8, 
+    avoid: ["doxycycline", "tetracycline"],
+    adultDose: "Tooth avulsion: 100 mg orally, once daily for 7 days.",
+    childDose: "Not recommended for children <8 years for tooth avulsion."
+  },
+  { 
+    name: "Enoxaparin", 
+    brandNames: ["Clexane"],
+    tags: "thinners general injection dvt bleeding extraction risk", 
+    indication: "Anticoagulant (LMWH)", 
+    ci: "Active major bleeding; HIT history", 
+    ageLimit: 18, 
+    avoid: ["enoxaparin", "heparin"],
+    adultDose: "Consult physician regarding interruption.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Famciclovir", 
+    brandNames: ["Famvir"],
+    tags: "viral shingles herpes moderate general ulcers", 
+    indication: "Antiviral", 
+    ci: "Age <18; Renal impairment", 
+    ageLimit: 18, 
+    avoid: ["famciclovir"],
+    adultDose: "Recurrent herpes simplex virus infection of the lips: 1500 mg orally, as a single dose.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Felypressin", 
+    brandNames: ["Citanest (with Prilocaine)"],
+    tags: "la modifier vasoconstrictor heart safe", 
+    indication: "Vasoconstrictor", 
+    ci: "Pregnancy (High doses)", 
+    ageLimit: 0, 
+    avoid: ["felypressin"],
+    adultDose: "As a vasoconstrictor in local anaesthetic (0.03 international units/mL).",
+    childDose: "As a vasoconstrictor in local anaesthetic (0.03 international units/mL)."
+  },
+  { 
+    name: "Flucloxacillin", 
+    brandNames: ["Flopen"],
+    tags: "infection moderate local staph bacterial abscess skin", 
+    indication: "Antibacterial (Penicillin)", 
+    ci: "Penicillin Allergy; Jaundice", 
+    ageLimit: 0, 
+    avoid: ["flucloxacillin", "penicillin"], 
+    doseMgPerKg: 25,
+    adultDose: "Acute suppurative sialadenitis (initial IV): 1 to 2 g intravenously, 6-hourly.",
+    childDose: "Acute suppurative sialadenitis (initial IV): 25 mg/kg up to 1 g intravenously, 6-hourly."
+  },
+  { 
+    name: "Fluoride", 
+    brandNames: ["Neutrafluor", "Colgate"],
+    tags: "caries decay sensitivity mild fluoride prevention", 
+    indication: "Remineralising Agent", 
+    ci: "Age <6 (high conc)", 
+    ageLimit: 0, 
+    avoid: ["fluoride"],
+    adultDose: "Toothpaste concentration varies (e.g., 1000 to 1500 ppm). Topical applications vary.",
+    childDose: "Toothpaste concentration varies according to age (e.g., 500 ppm for 6 months to 6 years, 1000 to 1500 ppm for 6 years or older)."
+  },
+  { 
+    name: "Glucose", 
+    brandNames: ["Jelly Beans", "Glucagon"],
+    tags: "emergency severe sugar faint diabetic", 
+    indication: "Emergency Drug", 
+    ci: "Hyperglycemia", 
+    ageLimit: 0, 
+    avoid: ["glucose", "sugar"],
+    adultDose: "For hypoglycaemia: 15 g orally (e.g., three teaspoons of sugar, half can of regular soft drink).",
+    childDose: "For hypoglycaemia: 15 g orally (e.g., three teaspoons of sugar, half can of regular soft drink)."
+  },
+  { 
+    name: "Glyceryl trinitrate", 
+    brandNames: ["Anginine", "Nitrolingual"],
+    tags: "emergency severe chest pain angina", 
+    indication: "Emergency Drug", 
+    ci: "Age <18; PDE5 inhibitor use (Viagra)", 
+    ageLimit: 18, 
+    avoid: ["glyceryl", "gtn"],
+    adultDose: "For angina/acute coronary syndrome: 0.4 mg sublingually, repeated every 5 minutes (maximum 3 doses).",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Heparin", 
+    brandNames: ["Heparin"],
+    tags: "thinners general anticoagulant bleeding extraction risk", 
+    indication: "Anticoagulant", 
+    ci: "Hemophilia; Severe bleeding", 
+    ageLimit: 0, 
+    avoid: ["heparin"],
+    adultDose: "Consult physician regarding interruption.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Hydrocortisone", 
+    brandNames: ["Sigmacort"],
+    tags: "steroid mild local ulcer sore", 
+    indication: "Topical Corticosteroid", 
+    ci: "Untreated oral infection", 
+    ageLimit: 0, 
+    avoid: ["hydrocortisone"],
+    adultDose: "1% cream/ointment (mild potency) for oral mucosa.",
+    childDose: "1% cream/ointment (mild potency) for oral mucosa."
+  },
+  { 
+    name: "Hydrogen peroxide", 
+    brandNames: ["Peroxyl"],
+    tags: "rinse moderate local nug smell debridement necrotizing periodontal disease", 
+    indication: "Antiseptic", 
+    ci: "Age <12; Deep wounds", 
+    ageLimit: 12, 
+    avoid: ["hydrogen peroxide", "peroxide"],
+    adultDose: "Necrotising gingivitis: 3% solution diluted 1:1 with warm water, rinsed for 1 minute, 2 to 3 times daily.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Ibandronic acid", 
+    brandNames: ["Bonviva"],
+    tags: "bone general osteoporosis bisphosphonate extraction mronj", 
+    indication: "Antiresorptive", 
+    ci: "Age <18; Esophageal issues", 
+    ageLimit: 18, 
+    avoid: ["ibandronic"],
+    adultDose: "MRONJ risk.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Lincomycin", 
+    brandNames: ["Lincocin"],
+    tags: "infection severe general bacterial", 
+    indication: "Antibacterial", 
+    ci: "Age <1 month", 
+    ageLimit: 1, 
+    avoid: ["lincomycin"], 
+    doseMgPerKg: 15,
+    adultDose: "Spreading odontogenic infection with severe or systemic features (penicillin hypersensitivity): 600 mg intravenously, 8-hourly.",
+    childDose: "Spreading odontogenic infection with severe or systemic features: 15 mg/kg up to 600 mg intravenously, 8-hourly."
+  },
+  { 
+    name: "Lorazepam", 
+    brandNames: ["Ativan"],
+    tags: "anxiety sedation fear moderate sedation", 
+    indication: "Benzodiazepine", 
+    ci: "Age <12; Glaucoma", 
+    ageLimit: 12, 
+    avoid: ["lorazepam", "ativan"],
+    adultDose: "For anxiolysis: 1 mg orally, 60 minutes before the procedure.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Mepivacaine", 
+    brandNames: ["Scandonest"],
+    tags: "numb la local anesthesia plain heart safe", 
+    indication: "Local Anaesthetic", 
+    ci: "Amide allergy", 
+    ageLimit: 0, 
+    avoid: ["mepivacaine"], 
+    doseMgPerKg: 4.4,
+    adultDose: "Maximum single dose: 5 to 7 mg/kg.",
+    childDose: "Maximum single dose: 5 to 7 mg/kg (inferred)."
+  },
+  { 
+    name: "Methoxyflurane", 
+    brandNames: ["Penthrox"],
+    tags: "pain severe emergency gas inhalation trauma", 
+    indication: "Analgesic", 
+    ci: "Age <18; Renal disease", 
+    ageLimit: 18, 
+    avoid: ["methoxyflurane", "penthrox"],
+    adultDose: "Maximum single dose: 3 mL.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Methylprednisolone", 
+    brandNames: ["Advantan"],
+    tags: "steroid severe local swelling mucosal ulcers", 
+    indication: "Topical Corticosteroid", 
+    ci: "Growth suppression; Viral/Fungal", 
+    ageLimit: 12, 
+    avoid: ["methylprednisolone"],
+    adultDose: "0.1% cream/ointment (potent) for oral mucosa. Requires specialist advice.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Miconazole", 
+    brandNames: ["Daktarin"],
+    tags: "fungal thrush denture sore moderate local angular cheilitis", 
+    indication: "Antifungal (Azole)", 
+    ci: "Age <4 months; Warfarin use", 
+    ageLimit: 1, 
+    avoid: ["miconazole", "daktarin"],
+    adultDose: "Angular cheilitis: 2% cream applied 3 times daily for 14 days or until resolution.",
+    childDose: "Angular cheilitis: 2% cream applied 3 times daily for 14 days or until resolution."
+  },
+  { 
+    name: "Mometasone furoate", 
+    brandNames: ["Elocon"],
+    tags: "steroid moderate local allergy nose ulcers", 
+    indication: "Topical Corticosteroid", 
+    ci: "Age <2; Untreated infection", 
+    ageLimit: 2, 
+    avoid: ["mometasone"],
+    adultDose: "0.1% cream/ointment (potent) for oral mucosa. Requires specialist advice.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Naproxen", 
+    brandNames: ["Naprosyn", "Aleve"],
+    tags: "pain moderate local nsaid long-acting chronic tmd", 
+    indication: "NSAID", 
+    ci: "Age <2; Pregnancy; GI ulcer", 
+    ageLimit: 2, 
+    avoid: ["naproxen", "nsaid"],
+    adultDose: "1 or 2 doses daily (immediate-release twice daily). No specific dose given for acute dental pain.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Nitrous oxide", 
+    brandNames: ["Happy Gas"],
+    tags: "sedation gas laughing gas fear moderate", 
+    indication: "Anxiolytic (Inhaled)", 
+    ci: "Pregnancy (1st trim); COPD", 
+    ageLimit: 0, 
+    avoid: ["nitrous oxide", "laughing gas"],
+    adultDose: "Inhaled, concentration titrated to patient response, typically 30 to 50% (maximum 70%).",
+    childDose: "Inhaled, concentration titrated to patient response, typically 30 to 50% (maximum 70%)."
+  },
+  { 
+    name: "Nystatin", 
+    brandNames: ["Nilstat"],
+    tags: "fungal thrush liquid mild local candidiasis denture stomatitis", 
+    indication: "Antifungal (Polyene)", 
+    ci: "None", 
+    ageLimit: 0, 
+    avoid: ["nystatin"],
+    adultDose: "Oral candidiasis: 1 mL of 100 000 units/mL suspension rinsed in mouth for 1 minute then swallowed, 4 times daily.",
+    childDose: "Oral candidiasis: 1 mL of 100 000 units/mL suspension rinsed in mouth for 1 minute then swallowed, 4 times daily."
+  },
+  { 
+    name: "Oxazepam", 
+    brandNames: ["Serepax"],
+    tags: "anxiety sedation fear moderate", 
+    indication: "Benzodiazepine", 
+    ci: "Age <6; Pregnancy", 
+    ageLimit: 6, 
+    avoid: ["oxazepam"],
+    adultDose: "For anxiolysis: 15 to 30 mg orally, 60 minutes before the procedure.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Oxycodone", 
+    brandNames: ["Endone", "OxyContin"],
+    tags: "pain severe general opioid trauma extraction post-op", 
+    indication: "Opioid", 
+    ci: "Age <18; Sleep apnea", 
+    ageLimit: 18, 
+    avoid: ["oxycodone", "opioid"],
+    adultDose: "Severe acute dental pain: immediate-release 5 mg orally, every 4 to 6 hours as necessary.",
+    childDose: "Should not be used for pain in children, except by specialists.",
+    tier: "Restricted Opioid"
+  },
+  { 
+    name: "Oxygen", 
+    brandNames: ["Medical Air"],
+    tags: "emergency breathing faint severe hypoxia", 
+    indication: "Emergency Equipment/Support", 
+    ci: "Paraquat poisoning", 
+    ageLimit: 0, 
+    avoid: ["oxygen"],
+    adultDose: "Administered via face mask for various emergencies (e.g., asthma, anaphylaxis, chest pain, stroke).",
+    childDose: "Administered via face mask for various emergencies."
+  },
+  { 
+    name: "Pamidronate", 
+    brandNames: ["Aredia"],
+    tags: "bone severe cancer bisphosphonate pagets extraction mronj", 
+    indication: "Antiresorptive", 
+    ci: "Age <18; Renal impairment", 
+    ageLimit: 18, 
+    avoid: ["pamindronate"],
+    adultDose: "MRONJ risk.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Penicillin", 
+    brandNames: ["Penicillin"],
+    tags: "infection moderate general bacterial abscess", 
+    indication: "Antibacterial (General)", 
+    ci: "Penicillin Allergy", 
+    ageLimit: 0, 
+    avoid: ["penicillin"],
+    adultDose: "General term for a class of antibiotics; specific penicillins are listed with doses.",
+    childDose: "General term for a class of antibiotics; specific penicillins are listed with doses."
+  },
+  { 
+    name: "Penciclovir", 
+    brandNames: ["Vectavir"],
+    tags: "viral mild local cold sore blister", 
+    indication: "Antiviral", 
+    ci: "Age <12", 
+    ageLimit: 12, 
+    avoid: ["penciclovir"],
+    adultDose: "Recurrent herpes simplex virus infection of the lips.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Povidone-iodine", 
+    brandNames: ["Betadine"],
+    tags: "rinse moderate local antiseptic pre-op surgery extraction", 
+    indication: "Antiseptic", 
+    ci: "Age <6; Iodine Allergy", 
+    ageLimit: 6, 
+    avoid: ["iodine", "povidone"],
+    adultDose: "Intraoral formulations include mouthwash and gargle.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Prasugrel", 
+    brandNames: ["Effient"],
+    tags: "thinners antiplatelet general extraction bleeding", 
+    indication: "Antiplatelet", 
+    ci: "Age <18; History of Stroke", 
+    ageLimit: 18, 
+    avoid: ["prasugrel"],
+    adultDose: "Consult physician regarding interruption.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Prednisolone", 
+    brandNames: ["Panafcortelone"],
+    tags: "steroid severe general bell's palsy swelling", 
+    indication: "Corticosteroid", 
+    ci: "Systemic viral/fungal infection", 
+    ageLimit: 0, 
+    avoid: ["prednisolone"], 
+    doseMgPerKg: 1,
+    adultDose: "Mentioned in context of adrenocortical suppression (10 mg or more daily for >3 weeks).",
+    childDose: "Dose dependent on condition."
+  },
+  { 
+    name: "Prednisone", 
+    brandNames: ["Sone"],
+    tags: "steroid severe general autoimmune inflammation", 
+    indication: "Corticosteroid", 
+    ci: "Systemic fungal infection", 
+    ageLimit: 0, 
+    avoid: ["prednisone"],
+    adultDose: "Mentioned as equivalent to prednisolone.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Prilocaine", 
+    brandNames: ["Citanest"],
+    tags: "numb la local anesthesia local", 
+    indication: "Local Anaesthetic", 
+    ci: "Age <6 months; Methemoglobinemia", 
+    ageLimit: 1, 
+    avoid: ["prilocaine"], 
+    doseMgPerKg: 6,
+    adultDose: "Maximum single dose: 6 mg/kg.",
+    childDose: "Maximum single dose: 6 mg/kg (inferred)."
+  },
+  { 
+    name: "Risedronate", 
+    brandNames: ["Actonel"],
+    tags: "bone general osteoporosis bisphosphonate extraction mronj", 
+    indication: "Antiresorptive", 
+    ci: "Age <18; Hypocalcemia", 
+    ageLimit: 18, 
+    avoid: ["risedronate"],
+    adultDose: "MRONJ risk.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Rivaroxaban", 
+    brandNames: ["Xarelto"],
+    tags: "thinners general anticoagulant stroke extraction bleeding", 
+    indication: "Anticoagulant (DOAC)", 
+    ci: "Age <18; Pregnancy; Active bleeding", 
+    ageLimit: 18, 
+    avoid: ["rivaroxaban"],
+    adultDose: "Consult physician regarding interruption.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Ropivacaine", 
+    brandNames: ["Naropin"],
+    tags: "numb la local anesthesia surgery surgery", 
+    indication: "Local Anaesthetic", 
+    ci: "Age <12; Amide allergy", 
+    ageLimit: 12, 
+    avoid: ["ropivacaine"], 
+    doseMgPerKg: 3,
+    adultDose: "Maximum single dose: 3 mg/kg.",
+    childDose: "Maximum single dose: 3 mg/kg (inferred)."
+  },
+  { 
+    name: "Salbutamol", 
+    brandNames: ["Ventolin"],
+    tags: "emergency severe asthma wheeze", 
+    indication: "Emergency Drug", 
+    ci: "Tachycardia", 
+    ageLimit: 0, 
+    avoid: ["salbutamol", "ventolin"],
+    adultDose: "Acute asthma attack: 4 to 12 puffs via spacer, repeated every 20 minutes for 1 hour.",
+    childDose: "Acute asthma attack: 4 to 12 puffs via spacer, repeated every 20 minutes for 1 hour."
+  },
+  { 
+    name: "Saline", 
+    brandNames: ["Salty Water"],
+    tags: "rinse mild local irrigation dry socket", 
+    indication: "Irrigation Solution", 
+    ci: "None", 
+    ageLimit: 0, 
+    avoid: ["saline"],
+    adultDose: "For alveolar osteitis: rinsed in the mouth.",
+    childDose: "For alveolar osteitis: rinsed in the mouth."
+  },
+  { 
+    name: "Sunitinib", 
+    brandNames: ["Sutent"],
+    tags: "cancer tumor general iv iv mronj risk", 
+    indication: "Antineoplastic", 
+    ci: "Age <18; Hepatic impairment", 
+    ageLimit: 18, 
+    avoid: ["sunitinib"],
+    adultDose: "Not specified.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Tapentadol", 
+    brandNames: ["Palexia"],
+    tags: "pain severe general opioid chronic", 
+    indication: "Opioid", 
+    ci: "Age <18; Pregnancy; MAOI use", 
+    ageLimit: 18, 
+    avoid: ["tapentadol", "opioid"],
+    adultDose: "Limited role for dental pain, associated with adverse effects/abuse.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Temazepam", 
+    brandNames: ["Normison"],
+    tags: "sedation moderate fear sleep pre-op", 
+    indication: "Benzodiazepine", 
+    ci: "Age <18; Pregnancy", 
+    ageLimit: 18, 
+    avoid: ["temazepam"],
+    adultDose: "For anxiolysis: 10 to 20 mg orally, 60 minutes before the procedure.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Ticagrelor", 
+    brandNames: ["Brilinta"],
+    tags: "thinners general antiplatelet acs extraction bleeding", 
+    indication: "Antiplatelet", 
+    ci: "Age <18; Active bleeding", 
+    ageLimit: 18, 
+    avoid: ["ticagrelor"],
+    adultDose: "Consult physician regarding interruption.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Tramadol", 
+    brandNames: ["Tramal", "Zydol"],
+    tags: "pain severe general nerve pain post-op", 
+    indication: "Opioid", 
+    ci: "Age <12; Epilepsy; MAOI use", 
+    ageLimit: 12, 
+    avoid: ["tramadol", "opioid"],
+    adultDose: "If allergic to opioid derivative or can not use other opioids.",
+    childDose: "Not recommended.",
+    tier: "Restricted Opioid"
+  },
+  { 
+    name: "Triamcinolone ac.", 
+    brandNames: ["Kenalog in Orabase"],
+    tags: "steroid moderate local paste ulcer ulcers lichen planus", 
+    indication: "Topical Corticosteroid", 
+    ci: "Age <12; Viral/Fungal lesions", 
+    ageLimit: 12, 
+    avoid: ["triamcinolone"],
+    adultDose: "0.02% cream/ointment (moderate potency) for oral mucosa. For aphthous ulcers: 0.02% paste applied 3 times daily.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Triclosan", 
+    brandNames: ["Colgate Total"],
+    tags: "rinse mild local plaque gingivitis", 
+    indication: "Antiseptic", 
+    ci: "Age <6", 
+    ageLimit: 6, 
+    avoid: ["triclosan"],
+    adultDose: "Not recommended.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Trimethoprim+sulfa", 
+    brandNames: ["Bactrim", "Septra"],
+    tags: "infection moderate general bacterial bacterial", 
+    indication: "Antibacterial (Sulfa)", 
+    ci: "Age <2 months; Sulfa Allergy", 
+    ageLimit: 1, 
+    avoid: ["sulfa", "trimethoprim"], 
+    doseMgPerKg: 4,
+    adultDose: "Acute suppurative sialadenitis: 160+800 mg orally, 12-hourly for a total of 10 days.",
+    childDose: "Acute suppurative sialadenitis: 1 month or older: 4+20 mg/kg up to 160+800 mg orally, 12-hourly for 10 days."
+  },
+  { 
+    name: "Vancomycin", 
+    brandNames: ["Vancocin"],
+    tags: "infection severe general bacterial mrsa", 
+    indication: "Antibacterial", 
+    ci: "Renal impairment", 
+    ageLimit: 0, 
+    avoid: ["vancomycin"],
+    adultDose: "Acute suppurative sialadenitis (IV, MRSA risk factors): 15 to 20 mg/kg intravenously.",
+    childDose: "Acute suppurative sialadenitis (initial IV, MRSA risk factors): 15 mg/kg intravenously."
+  },
+  { 
+    name: "Warfarin", 
+    brandNames: ["Coumadin", "Marevan"],
+    tags: "thinners general anticoagulant stroke clot extraction bleeding risk", 
+    indication: "Anticoagulant", 
+    ci: "Pregnancy; Active major bleeding", 
+    ageLimit: 0, 
+    avoid: ["warfarin"],
+    adultDose: "Consult physician. Check INR.",
+    childDose: "Not recommended."
+  },
+  { 
+    name: "Zoledronic acid", 
+    brandNames: ["Aclasta", "Zometa"],
+    tags: "bone severe osteoporosis bisphosphonate extraction mronj", 
+    indication: "Antiresorptive (MRONJ Risk with Extractions)", 
+    ci: "Age <18; Renal failure; MRONJ Risk", 
+    ageLimit: 18, 
+    avoid: ["zoledronic"],
+    adultDose: "MRONJ Risk with dental extractions.",
+    childDose: "Not recommended."
+  }
+];
+
+// Automatically expand tags with synonyms
+export const DRUG_DATABASE = RAW_DATA.map(drug => {
+  let newTags = drug.tags;
+  Object.entries(SYNONYMS).forEach(([key, val]) => {
+      // If the drug tags contain the key word, append the synonyms
+      if (drug.tags.includes(key)) {
+        newTags += " " + val;
+      }
+  });
+  return { ...drug, tags: newTags };
+});

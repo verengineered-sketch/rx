@@ -1,0 +1,7 @@
+{
+  "name": "Rxtouille",
+  "description": "Clinical decision support tool with OCR capabilities for medication analysis.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
